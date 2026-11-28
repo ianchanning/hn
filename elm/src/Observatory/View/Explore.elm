@@ -370,7 +370,7 @@ viewSvgPlot cmd =
         pointNodes =
             cmd.points
                 |> List.reverse
-                |> List.concatMap
+                |> List.map
                     (\p ->
                         let
                             cx =
@@ -387,32 +387,36 @@ viewSvgPlot cmd =
 
                             hoverMsg =
                                 CanvasProbeHovered { canvasId = cmd.canvasId, commentId = p.commentId }
+                        in
+                        Svg.circle
+                            [ SvgAttr.cx cx
+                            , SvgAttr.cy cy
+                            , SvgAttr.r (String.fromFloat p.radius)
+                            , SvgAttr.fill col
+                            , SvgEvents.onClick clickMsg
+                            , SvgEvents.onMouseOver hoverMsg
+                            ]
+                            []
+                    )
 
-                            dot =
+        selectedRing =
+            case cmd.selectedId of
+                Just selId ->
+                    cmd.points
+                        |> List.filter (\p -> p.commentId == selId)
+                        |> List.map
+                            (\p ->
                                 Svg.circle
-                                    [ SvgAttr.cx cx
-                                    , SvgAttr.cy cy
-                                    , SvgAttr.r (String.fromFloat p.radius)
-                                    , SvgAttr.fill col
-                                    , SvgEvents.onClick clickMsg
-                                    , SvgEvents.onMouseOver hoverMsg
+                                    [ SvgAttr.cx (String.fromFloat p.x)
+                                    , SvgAttr.cy (String.fromFloat p.y)
+                                    , SvgAttr.r (String.fromFloat (p.radius + 4.0))
+                                    , SvgAttr.class "dot-selected"
                                     ]
                                     []
-                        in
-                        if cmd.selectedId == Just p.commentId then
-                            [ dot
-                            , Svg.circle
-                                [ SvgAttr.cx cx
-                                , SvgAttr.cy cy
-                                , SvgAttr.r (String.fromFloat (p.radius + 4.0))
-                                , SvgAttr.class "dot-selected"
-                                ]
-                                []
-                            ]
+                            )
 
-                        else
-                            [ dot ]
-                    )
+                Nothing ->
+                    []
 
         axisLabels =
             [ Svg.text_
@@ -443,4 +447,4 @@ viewSvgPlot cmd =
         , SvgAttr.width "420"
         , SvgAttr.height "300"
         ]
-        (gridLines ++ axisLines ++ largestRootHighlight ++ pointNodes ++ axisLabels)
+        (gridLines ++ axisLines ++ largestRootHighlight ++ pointNodes ++ selectedRing ++ axisLabels)

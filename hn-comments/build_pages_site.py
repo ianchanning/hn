@@ -291,6 +291,10 @@ def render_index_html(
 {observatory_js}
 </script>
 <script>
+function itemTarget(id) {{
+  const qVal = new URLSearchParams(window.location.search).get("q");
+  return `./items/${{encodeURIComponent(id)}}.html${{qVal ? `?q=${{encodeURIComponent(qVal)}}` : ""}}`;
+}}
 document.addEventListener("click", (ev) => {{
   const a = ev.target.closest("a");
   if (!a || !a.href || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || a.target === "_blank") return;
@@ -299,9 +303,7 @@ document.addEventListener("click", (ev) => {{
     const m = hrefAttr.match(/[?&]id=(\\d+)/);
     if (m) {{
       ev.preventDefault();
-      const qVal = new URLSearchParams(window.location.search).get("q");
-      const qSuffix = qVal ? `?q=${{encodeURIComponent(qVal)}}` : "";
-      window.location.href = `./items/${{encodeURIComponent(m[1])}}.html${{qSuffix}}`;
+      window.location.href = itemTarget(m[1]);
     }}
   }}
 }});
@@ -311,9 +313,7 @@ document.addEventListener("submit", (ev) => {{
     const raw = (document.getElementById("hnInput")?.value || "").trim();
     const m = raw.match(/[?&]id=(\\d+)/) || raw.match(/^(\\d+)$/) || raw.match(/(\\d{{5,}})/);
     if (m) {{
-      const qVal = new URLSearchParams(window.location.search).get("q");
-      const qSuffix = qVal ? `?q=${{encodeURIComponent(qVal)}}` : "";
-      window.location.href = `./items/${{encodeURIComponent(m[1])}}.html${{qSuffix}}`;
+      window.location.href = itemTarget(m[1]);
     }}
   }}
 }});

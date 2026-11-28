@@ -56,7 +56,9 @@ const boot = `
     try { flags = JSON.parse(dataEl.textContent); } catch(e) {}
   }
   var root = document.getElementById("elm-root");
-  flags.q = new URLSearchParams(window.location.search).get('q') || '';
+  if (flags && typeof flags === "object") {
+    flags.q = new URLSearchParams(window.location.search).get("q") || "";
+  }
   var app = Elm.Main.init({ node: root, flags: flags });
   if (app && app.ports && app.ports.setUrlQuery) {
     app.ports.setUrlQuery.subscribe(function (q) {

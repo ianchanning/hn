@@ -1,11 +1,14 @@
 """Tests for the `/item?id=<id>` GitHub Pages site builder and workflow security."""
 
+from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -352,6 +355,192 @@ class TestGitHubPagesMirror(unittest.TestCase):
         for block in run_blocks:
             self.assertNotIn("${{ inputs.", block)
             self.assertNotIn("${{ github.event.inputs.", block)
+
+    def test_redirect_and_sync_preserve_q_param_end_to_end(self) -> None:
+        """Verify /item?id=<id>&q=<term> round-trips through item-router, sync_script, and Elm boot preserving q."""
+        import cli
+
+        raw_page = """
+        <html op="item"><head><title>Test Story | Hacker News</title></head><body>
+        <table class="fatitem"><tr class="athing submission" id="777001">
+          <td class="title"><span class="titleline"><a href="https://example.org/story">Test Story</a></span></td>
+        </tr></table>
+        <table class="comment-tree">
+          <tr class="athing comtr" id="777010"><td><table><tr><td class="ind" indent="0"></td><td>
+            <a href="user?id=alice">alice</a><span class="age" title="2026-11-13T04:00:00">2h</span>
+            <div class="commtext c00">First insightful comment about caching.</div><div class="reply"></div>
+          </td></tr></table></td></tr>
+        </table></body></html>
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            data_dir = tmp_path / "data"
+            item_dir = data_dir / "items" / "777001"
+            item_dir.mkdir(parents=True)
+            (item_dir / "live_p1.html").write_text(raw_page, encoding="utf-8")
+            (item_dir / "algolia.json").write_text(json.dumps({"id": 777001, "children": []}), encoding="utf-8")
+            (item_dir / "story_article.txt").write_text("Caching overview.", encoding="utf-8")
+
+            src_dir = tmp_path / "src"
+            src_dir.mkdir()
+            built_html = src_dir / "show-me-hn-777001.html"
+            with redirect_stdout(io.StringIO()):
+                cli.run_cli(
+                    [
+                        "777001",
+                        "--data-dir",
+                        str(data_dir),
+                        "--offline",
+                        "--out",
+                        str(built_html),
+                    ]
+                )
+
+            site_dir = tmp_path / "site"
+            build_pages_site(site_dir=site_dir, source_dir=src_dir, repo="ianchanning/hn")
+            router_html = (site_dir / "item.html").read_text(encoding="utf-8")
+            item_html = (site_dir / "items" / "777001.html").read_text(encoding="utf-8")
+            index_html = (site_dir / "index.html").read_text(encoding="utf-8")
+
+            router_head_m = re.search(r"<head>.*?<script>(.*?)</script>", router_html, re.S)
+            self.assertIsNotNone(router_head_m)
+            item_scripts = re.findall(r"<script(?:\s+id=[\"']observatoryData[\"'][^>]*)?>(.*?)</script>", item_html, re.S)
+            self.assertGreaterEqual(len(item_scripts), 3)
+            sync_js, obs_json, boot_js = item_scripts[0], item_scripts[1], item_scripts[2]
+            idx_js_m = re.search(r"<script>\s*(function itemTarget\(id\).*?)</script>", index_html, re.S)
+            self.assertIsNotNone(idx_js_m)
+
+            node_probe = r"""
+const vm = require("vm");
+const assert = require("assert");
+const routerJs = process.env.ROUTER_JS;
+const syncJs = process.env.SYNC_JS;
+const obsJson = process.env.OBS_JSON;
+const bootJs = process.env.BOOT_JS;
+const idxJs = process.env.IDX_JS;
+
+function makeLocation(raw) {
+  const u = new URL(raw, "https://news.ianchanning.com");
+  return { href: u.toString(), pathname: u.pathname, search: u.search, hash: u.hash };
+}
+
+// 1) Visiting /item?id=777001&q=777010 must redirect to /items/777001.html?q=777010
+let redirected = null;
+const routerCtx = vm.createContext({
+  URLSearchParams,
+  window: {
+    location: Object.assign(makeLocation("https://news.ianchanning.com/item?id=777001&q=777010"), {
+      replace: (url) => { redirected = url; },
+    }),
+  },
+});
+vm.runInContext(routerJs, routerCtx);
+assert.strictEqual(redirected, "/items/777001.html?q=777010");
+
+// 2) Loading /items/777001.html?q=777010 must replaceState back to /item?id=777001&q=777010 & boot Elm with q
+class FakeNode {
+  constructor(nodeType, tagName) {
+    this.nodeType = nodeType;
+    this.tagName = tagName;
+    this.childNodes = [];
+    this.attributes = {};
+    this.style = {};
+    this.parentNode = null;
+  }
+  appendChild(c) { c.parentNode = this; this.childNodes.push(c); return c; }
+  insertBefore(c, r) { c.parentNode = this; const i = r ? this.childNodes.indexOf(r) : -1; if (i >= 0) this.childNodes.splice(i, 0, c); else this.childNodes.push(c); return c; }
+  removeChild(c) { const i = this.childNodes.indexOf(c); if (i >= 0) this.childNodes.splice(i, 1); c.parentNode = null; return c; }
+  replaceChild(n, o) { const i = this.childNodes.indexOf(o); if (i >= 0) { n.parentNode = this; this.childNodes[i] = n; o.parentNode = null; } return n; }
+  setAttribute(k, v) { this.attributes[k] = String(v); }
+  removeAttribute(k) { delete this.attributes[k]; }
+  addEventListener() {}
+  removeEventListener() {}
+}
+const rootEl = new FakeNode(1, "DIV");
+rootEl.id = "elm-root";
+const dataEl = new FakeNode(1, "SCRIPT");
+dataEl.textContent = obsJson;
+const allCreated = [];
+const loc = makeLocation("https://news.ianchanning.com" + redirected);
+const historyObj = {
+  replaceState: (_s, _t, target) => {
+    const next = makeLocation(target);
+    loc.href = next.href; loc.pathname = next.pathname; loc.search = next.search; loc.hash = next.hash;
+  },
+};
+let capturedSearchInput = null;
+const elmCtx = vm.createContext({
+  URL,
+  URLSearchParams,
+  console,
+  setTimeout,
+  clearTimeout,
+  requestAnimationFrame: (cb) => cb(),
+  cancelAnimationFrame: () => {},
+  history: historyObj,
+  window: {
+    location: loc,
+    history: historyObj,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    requestAnimationFrame: (cb) => cb(),
+    cancelAnimationFrame: () => {},
+    navigator: { userAgent: "Node" },
+  },
+  document: {
+    location: loc,
+    createElement: (t) => { const n = new FakeNode(1, t.toUpperCase()); allCreated.push(n); return n; },
+    createElementNS: (_ns, t) => { const n = new FakeNode(1, t.toUpperCase()); allCreated.push(n); return n; },
+    createTextNode: (t) => { const n = new FakeNode(3, "#text"); n.nodeValue = t; return n; },
+    getElementById: (id) => (id === "elm-root" ? rootEl : id === "observatoryData" ? dataEl : null),
+    documentElement: new FakeNode(1, "HTML"),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  },
+});
+elmCtx.window.document = elmCtx.document;
+vm.runInContext(syncJs, elmCtx);
+assert.strictEqual(loc.pathname + loc.search, "/item?id=777001&q=777010");
+vm.runInContext(bootJs, elmCtx);
+capturedSearchInput = allCreated.find((el) => el.id === "searchInput");
+assert.ok(capturedSearchInput, "searchInput must be rendered");
+assert.strictEqual(capturedSearchInput.value, "777010", "Production Elm init must hydrate searchInput from ?q=");
+
+// 3) Index page click on ./item?id=777001 preserves ?q=
+let clickedTarget = null;
+const listeners = {};
+const idxCtx = vm.createContext({
+  URLSearchParams,
+  window: {
+    location: makeLocation("https://news.ianchanning.com/?q=alice"),
+  },
+  document: {
+    addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    getElementById: () => null,
+  },
+});
+Object.defineProperty(idxCtx.window.location, "href", {
+  get: () => "https://news.ianchanning.com/?q=alice",
+  set: (v) => { clickedTarget = v; },
+});
+vm.runInContext(idxJs, idxCtx);
+listeners.click({
+  target: { closest: () => ({ href: "https://news.ianchanning.com/item?id=777001", getAttribute: () => "./item?id=777001" }) },
+  preventDefault: () => {},
+});
+assert.strictEqual(clickedTarget, "./items/777001.html?q=alice");
+"""
+            env = dict(
+                **__import__("os").environ,
+                ROUTER_JS=router_head_m.group(1),
+                SYNC_JS=sync_js,
+                OBS_JSON=obs_json,
+                BOOT_JS=boot_js,
+                IDX_JS=idx_js_m.group(1),
+            )
+            proc = subprocess.run(["node", "-e", node_probe], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(proc.returncode, 0, msg=f"Node redirect/hydration test failed:\n{proc.stderr}\n{proc.stdout}")
+
 
 
 if __name__ == "__main__":

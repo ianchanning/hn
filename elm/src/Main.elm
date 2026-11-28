@@ -88,15 +88,8 @@ init flags =
             case rawBundle.observatory of
                 Just obsPayload ->
                     let
-                        ( omInit, obsCmd ) =
-                            ObsModel.initFromPayload obsPayload
-
-                        om =
-                            if String.isEmpty rawBundle.q then
-                                omInit
-
-                            else
-                                { omInit | searchQuery = rawBundle.q }
+                        ( om, obsCmd ) =
+                            ObsModel.initFromPayloadWithQuery rawBundle.q obsPayload
 
                         im =
                             case rawBundle.catalog of

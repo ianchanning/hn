@@ -1,4 +1,4 @@
-module Observatory.Model exposing (Flags, Model, init, initFromPayload, recomputeLiveList)
+module Observatory.Model exposing (Flags, Model, init, initFromPayload, initFromPayloadWithQuery, recomputeLiveList)
 
 {-| Application model and initialisation.
 -}
@@ -33,15 +33,20 @@ type alias Model =
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
+    let
+        initialQuery =
+            Decode.decodeValue (Decode.field "q" Decode.string) flags
+                |> Result.withDefault ""
+    in
     case Decode.decodeValue ObsDecode.payloadDecoder flags of
         Ok payload ->
-            initFromPayload payload
+            initFromPayloadWithQuery initialQuery payload
 
         Err err ->
             ( { payload = Nothing
               , currentWeights = { ig = 2.35, fa = 2.85, gp = 1.45, bp = 2.65, dp = 3.1 }
               , activeMode = TopSignal
-              , searchQuery = ""
+              , searchQuery = initialQuery
               , selectedFacet = "all"
               , selectedCommentId = Nothing
               , liveList = []
@@ -60,6 +65,13 @@ init flags =
 -}
 initFromPayload : ObservatoryPayload -> ( Model, Cmd Msg )
 initFromPayload payload =
+    initFromPayloadWithQuery "" payload
+
+
+{-| Initialize from an ObservatoryPayload and an initial URL search query.
+-}
+initFromPayloadWithQuery : String -> ObservatoryPayload -> ( Model, Cmd Msg )
+initFromPayloadWithQuery initialQuery payload =
     let
         cw =
             weightsToCurrentWeights payload.weights
@@ -71,7 +83,7 @@ initFromPayload payload =
             { payload = Just payload
             , currentWeights = cw
             , activeMode = TopSignal
-            , searchQuery = ""
+            , searchQuery = initialQuery
             , selectedFacet = "all"
             , selectedCommentId = Nothing
             , liveList = live

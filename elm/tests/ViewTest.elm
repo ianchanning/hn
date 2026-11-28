@@ -6,17 +6,21 @@ module ViewTest exposing (suite)
 import Dict
 import Expect
 import Html
-import Observatory.Model exposing (Model, recomputeLiveList)
-import Observatory.Msg exposing (Msg)
+import Html.Attributes as Attr
+import Json.Encode as Encode
+import Observatory.Model as ObsModel exposing (Model, recomputeLiveList)
+import Observatory.Msg exposing (Msg(..))
 import Observatory.Types exposing (..)
+import Observatory.Update exposing (update)
 import Observatory.View exposing (view)
 import Observatory.View.Cards exposing (viewCards)
 import Observatory.View.Evidence exposing (viewEvidence)
 import Observatory.View.Explore exposing (viewExplore)
 import Observatory.View.Header exposing (viewHeader)
 import Test exposing (..)
+import Test.Html.Event as Event
 import Test.Html.Query as Query
-import Test.Html.Selector exposing (class, id, tag, text)
+import Test.Html.Selector exposing (attribute, class, id, tag, text)
 
 
 mockPayload : ObservatoryPayload
@@ -230,6 +234,42 @@ suite =
                     q
                         |> Query.findAll [ tag "svg" ]
                         |> Query.count (Expect.equal 2)
+            , test "clicking an SVG dot dispatches CanvasProbeReceived" <|
+                \_ ->
+                    viewExplore mockModel mockPayload
+                        |> Query.fromHtml
+                        |> Query.find [ id "phaseCanvas" ]
+                        |> Query.findAll [ tag "circle" ]
+                        |> Query.first
+                        |> Event.simulate Event.click
+                        |> Event.expect (CanvasProbeReceived { canvasId = "phaseCanvas", commentId = 102 })
+            , test "hover sets selectedCommentId without clearing searchQuery; click sets searchQuery" <|
+                \_ ->
+                    let
+                        ( afterHover, _ ) =
+                            update (CanvasProbeHovered { canvasId = "phaseCanvas", commentId = 102 }) { mockModel | searchQuery = "rust" }
+
+                        ( afterClick, _ ) =
+                            update (CanvasProbeReceived { canvasId = "phaseCanvas", commentId = 101 }) afterHover
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal (Just 102) afterHover.selectedCommentId
+                        , \_ -> Expect.equal "rust" afterHover.searchQuery
+                        , \_ -> Expect.equal "101" afterClick.searchQuery
+                        , \_ ->
+                            viewCards afterClick mockPayload
+                                |> Query.fromHtml
+                                |> Query.find [ id "searchInput" ]
+                                |> Query.has [ attribute (Attr.value "101") ]
+                        ]
+                        ()
+            , test "ObsModel.init hydrates searchQuery from raw production flags.q" <|
+                \_ ->
+                    let
+                        ( m, _ ) =
+                            ObsModel.init (Encode.object [ ( "q", Encode.string "50677942" ) ])
+                    in
+                    Expect.equal "50677942" m.searchQuery
             ]
         , describe "Observatory.View.Cards"
             [ test "renders comment cards for live comments" <|
