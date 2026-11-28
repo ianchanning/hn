@@ -511,7 +511,8 @@ def build_html(
         var m = window.location.pathname.match(/\\/items\\/(\\d+)\\.html/);
         if (m) {
           var base = window.location.pathname.replace(/\\/items\\/\\d+\\.html$/, "");
-          var target = (base || "") + "/item?id=" + m[1];
+          var q = new URLSearchParams(window.location.search).get("q");
+          var target = (base || "") + "/item?id=" + m[1] + (q ? "&q=" + encodeURIComponent(q) : "");
           try {
             history.replaceState(null, "", target);
           } catch(e) {}

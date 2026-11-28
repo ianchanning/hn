@@ -13,7 +13,9 @@
       var m = window.location.search.match(/[?&]id=(\d+)/);
       if (m && m[1]) {
         var base = window.location.pathname.replace(/\/item(?:\.html|\/)?$/, "").replace(/\/404\.html$/, "").replace(/\/$/, "");
-        window.location.replace((base || "") + "/items/" + encodeURIComponent(m[1]) + ".html");
+        var q = new URLSearchParams(window.location.search).get("q");
+        var qSuffix = q ? "?q=" + encodeURIComponent(q) : "";
+        window.location.replace((base || "") + "/items/" + encodeURIComponent(m[1]) + ".html" + qSuffix);
       }
     })();
   </script>
@@ -200,11 +202,13 @@
     return;
   }
 
+  const qVal = params.get("q");
+  const qSuffix = qVal ? `?q=${encodeURIComponent(qVal)}` : "";
   const artifactUrl = `${siteBase}/items/${encodeURIComponent(rawId)}.html`;
   try {
     const resp = await fetch(artifactUrl);
     if (resp.ok) {
-      window.location.replace(artifactUrl);
+      window.location.replace(artifactUrl + qSuffix);
       return;
     }
   } catch (_err) {
