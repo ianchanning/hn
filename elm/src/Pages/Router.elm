@@ -58,12 +58,11 @@ viewStateContent state =
                         ++ " --open"
 
                 actionBtns =
-                    (if String.isEmpty cfg.actionsUrl then
+                    if String.isEmpty cfg.actionsUrl then
                         []
 
-                     else
+                    else
                         [ a [ href cfg.actionsUrl ] [ text "github workflows" ] ]
-                    )
             in
             div [ class "fatitem-box", id "routerStatus" ]
                 [ div [ class "story-titleline", id "statusTitle" ]
@@ -85,7 +84,6 @@ viewStateContent state =
             div [ class "fatitem-box", id "routerStatus" ]
                 [ div [ class "story-titleline", id "statusTitle" ]
                     [ text "Missing or Invalid Hacker News Item ID" ]
-
                 , div [ class "subtext", id "statusBody" ]
                     [ text "Append "
                     , code [] [ text "?id=50472038" ]

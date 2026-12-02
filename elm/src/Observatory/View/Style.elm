@@ -22,7 +22,7 @@ role value =
 
 
 {-| Single `class` attribute, omitted entirely when the name is empty
-    (avoids emitting a useless `class=""` in the rendered DOM).
+(avoids emitting a useless `class=""` in the rendered DOM).
 -}
 classIf : String -> List (Html.Attribute msg)
 classIf name =
@@ -31,6 +31,7 @@ classIf name =
 
     else
         [ class name ]
+
 
 {-| Convert Colour to CSS rgba() string.
 -}
@@ -438,6 +439,3 @@ viewLogo =
             ]
             [ Svg.text "BS" ]
         ]
-
-
-

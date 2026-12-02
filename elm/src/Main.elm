@@ -3,9 +3,11 @@ module Main exposing (main)
 {-| HN Epistemic Observatory — Elm entry point.
 
 Consumes:
-- Single-page production payload (ObservatoryPayload from build_dashboard.py)
-- Single-page Pages payload (Catalog or RouterConfig from build_pages_site.py)
-- Multi-page dev payload containing { observatory, catalog, router, page }
+
+  - Single-page production payload (ObservatoryPayload from build\_dashboard.py)
+  - Single-page Pages payload (Catalog or RouterConfig from build\_pages\_site.py)
+  - Multi-page dev payload containing { observatory, catalog, router, page }
+
 -}
 
 import Browser
@@ -153,36 +155,36 @@ init flags =
 
 initSinglePayload : Decode.Value -> ( RootModel, Cmd RootMsg )
 initSinglePayload flags =
-            case Decode.decodeValue ObsDecode.payloadDecoder flags of
-                Ok _ ->
-                    let
-                        ( obsModel, obsCmd ) =
-                            ObsModel.init flags
-                    in
-                    ( ProductionObservatory obsModel, Cmd.map ObservatoryMsg obsCmd )
+    case Decode.decodeValue ObsDecode.payloadDecoder flags of
+        Ok _ ->
+            let
+                ( obsModel, obsCmd ) =
+                    ObsModel.init flags
+            in
+            ( ProductionObservatory obsModel, Cmd.map ObservatoryMsg obsCmd )
 
-                Err obsErr ->
-                    case Decode.decodeValue ObsDecode.catalogDecoder flags of
-                        Ok catalog ->
-                            let
-                                indexModel =
-                                    { items = catalog.items
-                                    , frontpageIds = catalog.frontpageIds
-                                    , updatedUtc = catalog.updatedUtc
-                                    , repo = "ianchanning/hn"
-                                    , actionsUrl = ""
-                                    , workflowFile = "hn-observatory-pages.yml"
-                                    }
-                            in
-                            ( ProductionIndex indexModel, Cmd.none )
+        Err obsErr ->
+            case Decode.decodeValue ObsDecode.catalogDecoder flags of
+                Ok catalog ->
+                    let
+                        indexModel =
+                            { items = catalog.items
+                            , frontpageIds = catalog.frontpageIds
+                            , updatedUtc = catalog.updatedUtc
+                            , repo = "ianchanning/hn"
+                            , actionsUrl = ""
+                            , workflowFile = "hn-observatory-pages.yml"
+                            }
+                    in
+                    ( ProductionIndex indexModel, Cmd.none )
+
+                Err _ ->
+                    case Decode.decodeValue ObsDecode.routerConfigDecoder flags of
+                        Ok cfg ->
+                            ( ProductionRouter (ItemNotBuilt 50467087 cfg), Cmd.none )
 
                         Err _ ->
-                            case Decode.decodeValue ObsDecode.routerConfigDecoder flags of
-                                Ok cfg ->
-                                    ( ProductionRouter (ItemNotBuilt 50467087 cfg), Cmd.none )
-
-                                Err _ ->
-                                    ( DecodeError (Decode.errorToString obsErr), Cmd.none )
+                            ( DecodeError (Decode.errorToString obsErr), Cmd.none )
 
 
 update : RootMsg -> RootModel -> ( RootModel, Cmd RootMsg )
@@ -303,11 +305,12 @@ viewDevNav active =
                 [ onClick (SwitchDevTab tab)
                 , class
                     ("devtab"
-                        ++ if active == tab then
-                            " act"
+                        ++ (if active == tab then
+                                " act"
 
-                          else
-                            ""
+                            else
+                                ""
+                           )
                     )
                 ]
                 [ text label ]
