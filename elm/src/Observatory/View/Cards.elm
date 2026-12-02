@@ -162,13 +162,13 @@ viewCards model payload =
                     text ""
                 ]
             , div [ id "cards" ]
-                (List.map (viewCommentCard model rescueJump demoteDrop) shown)
+                (List.map (viewCommentCard model rescueJump demoteDrop payload.storyId) shown)
             ]
         ]
 
 
-viewCommentCard : Model -> Int -> Int -> LiveComment -> Html Msg
-viewCommentCard model rescueJump demoteDrop lc =
+viewCommentCard : Model -> Int -> Int -> Int -> LiveComment -> Html Msg
+viewCommentCard model rescueJump demoteDrop storyId lc =
     let
         c =
             lc.comment
@@ -232,7 +232,7 @@ viewCommentCard model rescueJump demoteDrop lc =
             , span [] [ text " | " ]
             , span [] [ text ("karma " ++ formatThousands c.k ++ " (" ++ formatFloat1 c.kpp ++ "/post)") ]
             , span [] [ text " | " ]
-            , a [ href ("./item?id=" ++ String.fromInt c.id) ] [ text "link" ]
+            , a [ href ("./item?id=" ++ String.fromInt storyId ++ "&q=" ++ String.fromInt c.id) ] [ text "link" ]
             ]
         , div []
             [ span [] [ text ("SIGNAL " ++ String.fromInt lc.liveRank) ]
