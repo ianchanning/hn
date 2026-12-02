@@ -9,7 +9,7 @@ import Html.Events exposing (onClick, onInput)
 import Observatory.Model exposing (Model)
 import Observatory.Msg exposing (Msg(..))
 import Observatory.Types exposing (CompactComment, LiveComment, ObservatoryPayload, ViewMode(..))
-import Observatory.View.Style exposing (bullshitFadeClass, extractHost, formatFloat1, formatFloat2, formatThousands, tierToClass, role)
+import Observatory.View.Style exposing (bullshitFadeClass, extractHost, formatFloat1, formatFloat2, formatThousands, role, tierToClass)
 
 
 viewCards : Model -> ObservatoryPayload -> Html Msg
@@ -226,13 +226,13 @@ viewCommentCard model rescueJump demoteDrop lc =
     article [ class ("c-card tier-" ++ tierToClass c.tier) ]
         [ div []
             [ a [ href ("https://news.ycombinator.com/user?id=" ++ c.au) ] [ text c.au ]
-            , span [] [ text (" " ++ formatFloat1 c.age ++ " hours ago") ]
+            , a [ href ("https://news.ycombinator.com/item?id=" ++ String.fromInt c.id) ] [ text (" " ++ formatFloat1 c.age ++ " hours ago") ]
             , span [] [ text " | " ]
             , span [] [ text ("depth " ++ String.fromInt c.d) ]
             , span [] [ text " | " ]
             , span [] [ text ("karma " ++ formatThousands c.k ++ " (" ++ formatFloat1 c.kpp ++ "/post)") ]
             , span [] [ text " | " ]
-            , a [ href ("https://news.ycombinator.com/item?id=" ++ String.fromInt c.id) ] [ text "link" ]
+            , a [ href ("./item?id=" ++ String.fromInt c.id) ] [ text "link" ]
             ]
         , div []
             [ span [] [ text ("SIGNAL " ++ String.fromInt lc.liveRank) ]

@@ -117,7 +117,7 @@ viewHeader model payload =
         [ div [ class "topbar" ]
             [ div [ class "topbar-left" ]
                 [ viewLogo
-                , a [ href "https://news.ianchanning.com", class "hnname" ] [ text "Better Signal News" ]
+                , a [ href "./", class "hnname" ] [ text "Better Signal News" ]
                 , span [ class "pagetop", id "modeTabs", role "navigation" ] renderedTabs
                 ]
             , div [ class "topbar-right" ]
