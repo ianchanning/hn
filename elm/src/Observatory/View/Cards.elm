@@ -223,7 +223,7 @@ viewCommentCard model rescueJump demoteDrop storyId lc =
         cw =
             model.currentWeights
     in
-    article [ class ("c-card tier-" ++ tierToClass c.tier) ]
+    article [ id String.fromInt c.id, class ("c-card tier-" ++ tierToClass c.tier) ]
         [ div []
             [ a [ href ("https://news.ycombinator.com/user?id=" ++ c.au) ] [ text c.au ]
             , a [ href ("https://news.ycombinator.com/item?id=" ++ String.fromInt c.id) ] [ text (" " ++ formatFloat1 c.age ++ " hours ago") ]
